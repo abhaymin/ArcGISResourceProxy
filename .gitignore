@@ -5,3 +5,5 @@ proxy_log.txt
 # live configs hold credentials
 proxy.config
 proxy.config.json
+.cache/
+TestResults/

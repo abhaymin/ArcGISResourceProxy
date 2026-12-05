@@ -14,6 +14,7 @@
     <!-- Templates are published; the live proxy.config / proxy.config.json hold secrets and are created per site. -->
     <Content Update="proxy.default.config;proxy.default.config.json" CopyToPublishDirectory="PreserveNewest" />
     <Content Remove="proxy.config;proxy.config.json" />
+    <InternalsVisibleTo Include="ArcGISResourceProxy.Tests" />
   </ItemGroup>
 
 </Project>

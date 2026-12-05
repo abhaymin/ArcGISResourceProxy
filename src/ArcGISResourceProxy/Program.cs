@@ -1,9 +1,10 @@
 using ArcGISResourceProxy;
 
-if (args.Contains("--selfcheck")) return SelfCheck.Run();
-
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddSingleton(new ProxyConfigStore(builder.Environment.ContentRootPath, builder.Configuration["ProxyConfigFile"]));
+// Read when first used, so test hosts and environment variables can set ProxyConfigFile.
+builder.Services.AddSingleton(sp => new ProxyConfigStore(
+	sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath,
+	sp.GetRequiredService<IConfiguration>()["ProxyConfigFile"]));
 builder.Services.AddSingleton<ResourceProxy>();
 
 var app = builder.Build();
@@ -14,4 +15,5 @@ app.Map("/proxy.ashx", proxy);
 app.Map("/proxy", proxy);
 
 app.Run();
-return 0;
+
+public partial class Program; // entry point for WebApplicationFactory in the integration tests

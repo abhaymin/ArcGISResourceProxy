@@ -1,81 +1,66 @@
 # ArcGIS Resource Proxy (.NET)
 
-Version 2.0.0.
+Version 2.0.0 · ASP.NET Core · .NET 10 · no NuGet packages
 
-An ASP.NET Core port of a customised `proxy.ashx` from Esri's open-source
-[resource-proxy](https://github.com/Esri/resource-proxy) DotNet proxy (Esri release 1.1.2), with these changes
-(POST for long GETs, `f=json` stays GET, WMS/WFS always GET, gzip decoding).
+A drop-in replacement for the DotNet `proxy.ashx` from Esri's retired [resource-proxy](https://github.com/Esri/resource-proxy) (based on release 1.1.2).
+It keeps the `proxy.ashx?<url>` contract and the `proxy.config` format, so existing ArcGIS Maps SDK apps and config files work unchanged.
+It also closes the holes in the original that make it unsafe on a public domain.
 
-It needs no database and uses only the .NET 10 shared framework, with no NuGet packages.
+**Architecture series.** The design is explained step by step on the blog:
+[Designing a Secure ArcGIS Resource Proxy on .NET: Architecture Guide Series](https://www.codesspot.com/2026/11/arcgis-resource-proxy-architecture-series.html).
 
-## Endpoints
+## Documentation
 
-Same as `proxy.ashx`:
+| Part | Topic | Blog |
+| --- | --- | --- |
+| [01](docs/01-overview-and-contract.md) | What the proxy is for, and its request contract | [read](https://www.codesspot.com/2026/11/arcgis-resource-proxy-overview-contract.html) |
+| [02](docs/02-forwarding-pipeline.md) | The forwarding pipeline: matching, methods, headers, streaming | [read](https://www.codesspot.com/2026/11/arcgis-resource-proxy-forwarding-pipeline.html) |
+| [03](docs/03-upstream-authentication.md) | Upstream authentication: app login, user tokens, Windows auth, token cache | [read](https://www.codesspot.com/2026/11/arcgis-proxy-tokens-oauth-generatetoken-iwa.html) |
+| [04](docs/04-security.md) | Securing the proxy itself: SSRF, referers, rate limits, logging | [read](https://www.codesspot.com/2026/11/arcgis-resource-proxy-security-ssrf-rate-limit.html) |
+| [05](docs/05-configuration-hosting-testing.md) | Configuration, hot reload, hosting and testing | [read](https://www.codesspot.com/2026/11/arcgis-resource-proxy-configuration-operations.html) |
 
-| Request | Result |
-| --- | --- |
-| `/proxy.ashx?<url>` (also `/proxy?<url>`) | forwards `<url>`, adding credentials from the config |
-| `/proxy.ashx?ping` | `{ "Proxy Version": "2.0.0", "Configuration File": "OK", "Log File": "OK" }` |
-
-In the ArcGIS Maps SDK for JavaScript: `esriConfig.request.proxyUrl = "https://<host>/<app>/proxy.ashx"`,
-or add `urlUtils.addProxyRule({ urlPrefix, proxyUrl })` for each server.
-
-## Configuration: the credential store
-
-The proxy reads its settings, including the credentials it uses, from one file next to the app:
-
-1. `proxy.config`: Esri's XML format. Existing `proxy.config` files work unchanged.
-2. `proxy.config.json`: the same settings and names in JSON; comments and trailing commas are allowed.
-   It is used only when there is no `proxy.config`.
-
-`ProxyConfigFile` in `appsettings.json` (or the `ProxyConfigFile` environment variable) can point to a
-file somewhere else, for example outside the web root. The file is re-read when it changes; no restart is needed.
-
-Start from `proxy.default.config` or `proxy.default.config.json`. Every option is described in `proxy.default.config`:
-`allowedReferers`, `mustMatch`, `logFile`, `logLevel`, and per `serverUrl` `url`, `matchAll`,
-`username`/`password`, `clientId`/`clientSecret`/`oauth2Endpoint`, `accessToken`, `domain`,
-`useAppPoolIdentity`, `tokenParamName`, `hostRedirect`, `rateLimit`, `rateLimitPeriod`.
-
-Tokens obtained with those credentials are kept in memory per `serverUrl`, as `proxy.ashx` did. Each token is
-renewed when the server answers 498/499, and the request is retried once.
-
-### Before you publish on a public domain
-
-- Set `mustMatch="true"`. If it is missing it defaults to `false`, as in `proxy.ashx`, and the proxy then forwards anything (an open proxy).
-- Set `allowedReferers` to your application URLs. `*` is for development only.
-- List each secured service by its own URL (`.../rest/services/Folder/Service`) rather than the whole server, so the stored credentials only reach what the app needs.
-- Use `rateLimit` on anything metered (ArcGIS Online credits).
-- Keep the config file readable only by the app pool or service account, or move it out of the web root with `ProxyConfigFile`.
-- Behind a load balancer, add ASP.NET Core forwarded headers if `rateLimit` should see the real client IP.
-
-## Differences from proxy.ashx
-
-Behaviour is the same except where the original was unsafe on a public site:
-
-| proxy.ashx | Here |
-| --- | --- |
-| An unknown referer was logged but **the request was still proxied** (missing `return`) | refused with 403 |
-| `/Public/../Private` matched the `/Public` serverUrl, and the request then reached `/Private` with its credentials | URLs are matched after `.`/`..` are resolved |
-| Tokens, passwords and client secrets were written to the log | redacted (`token=***`) |
-| Error responses echoed the URL as `text/html` without escaping (reflected XSS) | escaped JSON, `application/json` |
-| The 4xx/5xx body copy wrote a fixed 32 KB buffer | the real body is copied |
-| `PROXY_REFERER` was a static shared by all requests | per request |
-| A relative `//host` serverUrl was rewritten to the scheme of the first request | matched per request |
-| `Access-Control-Allow-Origin: *` came from web.config | set by the app, so it also applies outside IIS |
-
-Not ported: `exchangePortalTokenForServerToken`, which the customised build this was ported from had already disabled.
-
-## Build, check, run
+## Quick start
 
 ```bash
-dotnet build -c Release
-dotnet bin/Release/net10.0/ArcGISResourceProxy.dll --selfcheck   # config, matching, referers, rate limit, redaction
-dotnet publish -c Release -o out
+cp src/ArcGISResourceProxy/proxy.default.config src/ArcGISResourceProxy/proxy.config   # then list your services
+dotnet run --project src/ArcGISResourceProxy
+curl "http://localhost:5000/proxy.ashx?ping"
 ```
 
-- **IIS:** install the .NET 10 Hosting Bundle, point an application at `out/` (the included `web.config` runs it in-process), and add `proxy.config`.
-  `useAppPoolIdentity` and `domain` work as before (Windows authentication).
-- **Kestrel / Linux / container:** `ASPNETCORE_URLS=http://+:8080 dotnet ArcGISResourceProxy.dll`, behind your HTTPS reverse proxy.
+Before you publish on a public domain, set `mustMatch="true"` and list your app URLs in `allowedReferers`. See the [checklist](docs/04-security.md#checklist-for-a-public-domain).
+
+## Repository layout
+
+```
+ArcGISResourceProxy.sln
+src/ArcGISResourceProxy/              the proxy (shared framework only)
+  Program.cs                          host and endpoints (/proxy.ashx, /proxy)
+  Configuration/                      ProxyConfig, ServerUrl, ProxyConfigStore (XML/JSON, hot reload)
+  Proxy/ResourceProxy.cs              request flow
+  Proxy/ResourceProxy.Forwarding.cs   upstream request and response handling
+  Proxy/ResourceProxy.Tokens.cs       tokens from configured credentials
+  Proxy/ResourceProxy.Referers.cs     allowedReferers matching
+  Proxy/ResourceProxy.Responses.cs    ping and JSON error responses
+  Proxy/ResourceProxy.Logging.cs      log file, with secrets masked
+  Proxy/RateMeter.cs                  per-client rate limit
+tests/ArcGISResourceProxy.Tests/      xUnit
+  Unit/                               pure logic
+  Integration/                        the real app against a fake ArcGIS server
+  Support/                            FakeArcGisServer, ProxyHost
+scripts/test.sh                       runs the build and tests in the .NET SDK container
+docs/                                 parts 01 to 05
+```
+
+## Tests
+
+```bash
+scripts/test.sh                # all (unit + integration)
+scripts/test.sh unit
+scripts/test.sh integration
+scripts/test.sh regression     # behaviours that must not change
+```
+
+Only Docker is needed. The proxy is built with no network, which proves it uses no packages. Only the test-package restore goes online. Details and the test-first workflow are in [part 05](docs/05-configuration-hosting-testing.md#testing).
 
 ## License
 
