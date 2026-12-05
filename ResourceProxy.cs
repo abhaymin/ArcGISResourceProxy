@@ -10,13 +10,13 @@ using System.Web;
 namespace ArcGISResourceProxy;
 
 /// <summary>
-/// ASP.NET Core port of a customised Esri resource-proxy DotNet proxy.ashx (build 1.1.2).
+/// ASP.NET Core port of a customised Esri resource-proxy DotNet proxy.ashx (based on Esri v1.1.2).
 /// Flow, config, token handling, retries and responses follow the original line for line;
 /// the deliberate differences are listed in README.md.
 /// </summary>
 public sealed class ResourceProxy(ProxyConfigStore configStore)
 {
-	public const string Version = "1.1.2";
+	public const string Version = "2.0.0";
 	const string DefaultProxyReferer = "http://localhost/proxy/proxy.ashx";
 	const string DefaultOAuth = "https://www.arcgis.com/sharing/oauth2/";
 	const int CleanRateMapAfter = 10000; //clean the rateMap every xxxx requests

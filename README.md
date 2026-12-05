@@ -1,7 +1,9 @@
 # ArcGIS Resource Proxy (.NET)
 
+Version 2.0.0.
+
 An ASP.NET Core port of a customised `proxy.ashx` from Esri's open-source
-[resource-proxy](https://github.com/Esri/resource-proxy) DotNet build 1.1.2, with these changes
+[resource-proxy](https://github.com/Esri/resource-proxy) DotNet proxy (Esri release 1.1.2), with these changes
 (POST for long GETs, `f=json` stays GET, WMS/WFS always GET, gzip decoding).
 
 It needs no database and uses only the .NET 10 shared framework, with no NuGet packages.
@@ -13,7 +15,7 @@ Same as `proxy.ashx`:
 | Request | Result |
 | --- | --- |
 | `/proxy.ashx?<url>` (also `/proxy?<url>`) | forwards `<url>`, adding credentials from the config |
-| `/proxy.ashx?ping` | `{ "Proxy Version": "1.1.2", "Configuration File": "OK", "Log File": "OK" }` |
+| `/proxy.ashx?ping` | `{ "Proxy Version": "2.0.0", "Configuration File": "OK", "Log File": "OK" }` |
 
 In the ArcGIS Maps SDK for JavaScript: `esriConfig.request.proxyUrl = "https://<host>/<app>/proxy.ashx"`,
 or add `urlUtils.addProxyRule({ urlPrefix, proxyUrl })` for each server.
@@ -61,7 +63,7 @@ Behaviour is the same except where the original was unsafe on a public site:
 | A relative `//host` serverUrl was rewritten to the scheme of the first request | matched per request |
 | `Access-Control-Allow-Origin: *` came from web.config | set by the app, so it also applies outside IIS |
 
-Not ported: `exchangePortalTokenForServerToken`, which the customised 1.1.2 build had already disabled.
+Not ported: `exchangePortalTokenForServerToken`, which the customised build this was ported from had already disabled.
 
 ## Build, check, run
 
