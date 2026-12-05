@@ -1,0 +1,8 @@
+ArcGIS Resource Proxy (.NET)
+
+This product is a port of the DotNet proxy in Esri resource-proxy
+(https://github.com/Esri/resource-proxy), Copyright Esri,
+licensed under the Apache License, Version 2.0.
+
+Changes from the original are listed in README.md
+("Differences from proxy.ashx").

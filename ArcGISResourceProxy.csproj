@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Pure .NET: shared framework only, no PackageReference. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RootNamespace>ArcGISResourceProxy</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Templates are published; the live proxy.config / proxy.config.json hold secrets and are created per site. -->
+    <Content Update="proxy.default.config;proxy.default.config.json" CopyToPublishDirectory="PreserveNewest" />
+    <Content Remove="proxy.config;proxy.config.json" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,7 @@
+bin/
+obj/
+*.log
+proxy_log.txt
+# live configs hold credentials
+proxy.config
+proxy.config.json

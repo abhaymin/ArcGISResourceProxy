@@ -1,0 +1,13 @@
+// Copy to proxy.config.json. Same settings and names as proxy.default.config (see the notes there).
+// Used only when there is no proxy.config next to the app.
+{
+  "allowedReferers": [ "https://app.example.com/*" ],
+  "mustMatch": true,
+  "logFile": "proxy_log.txt",
+  "logLevel": "Error",
+  "serverUrls": [
+    { "url": "https://services.arcgisonline.com", "matchAll": true }
+    // { "url": "https://gis.example.com/arcgis/rest/services/Secure", "matchAll": true, "username": "", "password": "" },
+    // { "url": "https://www.arcgis.com/sharing/rest", "matchAll": true, "clientId": "", "clientSecret": "" }
+  ]
+}
