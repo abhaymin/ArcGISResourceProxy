@@ -31,6 +31,15 @@ public sealed class ProxyHost : WebApplicationFactory<Program>
 		</ProxyConfig>
 		""";
 
+	/// <summary>A locked-down config with only the given serverUrl elements.</summary>
+	public static string Config(string serverUrls) => $"""
+		<ProxyConfig allowedReferers="https://app.example.com/*" mustMatch="true" logFile="proxy_log.txt" logLevel="Verbose">
+		  <serverUrls>
+		    {serverUrls}
+		  </serverUrls>
+		</ProxyConfig>
+		""";
+
 	public string LogText
 	{
 		get

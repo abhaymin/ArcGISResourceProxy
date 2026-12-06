@@ -22,7 +22,7 @@ The config file is the credential store. Each `serverUrl` can use one of the fol
 
 **Renewal.** If a JSON answer contains `"error"` with `"code": 498` or `499`, the proxy gets a new token, retries the request once and stores the new token. An answer that is still an error after the retry is passed to the client.
 
-**Failure.** If the token service answers with something containing `invalid`, the proxy returns `500` and stores nothing.
+**Failure.** If the token service answers with something containing `invalid`, the proxy returns `500` and stores nothing. A wrong `clientSecret` is different, as in proxy.ashx: the OAuth error has no `token` key, so the request is forwarded without a token and the client gets the server's `498`/`499`.
 
 **Not ported.** `exchangePortalTokenForServerToken` was already disabled in the customised build this was ported from.
 

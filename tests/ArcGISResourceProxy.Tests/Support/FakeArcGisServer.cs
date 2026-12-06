@@ -18,6 +18,11 @@ public sealed class FakeArcGisServer : IAsyncDisposable
 {
 	public const string Username = "proxyuser";
 	public const string Password = "s3cret-pw";
+	public const string ClientId = "proxyapp";
+	public const string ClientSecret = "app-s3cret";
+	public const string WindowsDomain = "CORP";
+	public const string WindowsUser = "winuser";
+	public const string WindowsPassword = "w1n-pw";
 	public static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4, 5];
 
 	readonly WebApplication _app;
@@ -28,9 +33,12 @@ public sealed class FakeArcGisServer : IAsyncDisposable
 	public ConcurrentQueue<RecordedRequest> Requests { get; } = new();
 	public int TokensIssued => _tokensIssued;
 
-	/// <summary>Requests (other than /rest/info and the token service) the server has received.</summary>
+	/// <summary>Requests (other than /rest/info and the token services) the server has received.</summary>
 	public RecordedRequest[] ServiceRequests =>
-		Requests.Where(r => !r.Path.EndsWith("/rest/info") && !r.Path.EndsWith("/tokens/")).ToArray();
+		Requests.Where(r => !r.Path.EndsWith("/rest/info") && !IsTokenService(r.Path)).ToArray();
+
+	static bool IsTokenService(string path) =>
+		path is "/arcgis/tokens/" or "/portal/sharing/generateToken" or "/sharing/oauth2/token";
 
 	/// <summary>Makes the current token invalid, as if it had expired.</summary>
 	public void ExpireToken() => _validToken = null;
@@ -67,19 +75,47 @@ public sealed class FakeArcGisServer : IAsyncDisposable
 				await Json(response, "{\"currentVersion\":11.3,\"authInfo\":{\"isTokenBasedSecurity\":true,\"tokenServicesUrl\":\"" + BaseUrl + "/arcgis/tokens/\"}}");
 				return;
 
-			case "/arcgis/tokens/":
+			// a server federated with a portal: no token service of its own
+			case "/federated/rest/info":
+				await Json(response, "{\"currentVersion\":11.3,\"owningSystemUrl\":\"" + BaseUrl + "/portal\"}");
+				return;
+
+			// user login (standalone server or portal)
+			case "/arcgis/tokens/" or "/portal/sharing/generateToken":
 				var form = Parse(body);
 				if (form.GetValueOrDefault("username") != Username || form.GetValueOrDefault("password") != Password)
 				{
 					await Json(response, """{"error":{"code":400,"message":"Unable to generate token.","details":["Invalid username or password."]}}""");
 					return;
 				}
-				var token = "tok" + Interlocked.Increment(ref _tokensIssued);
-				_validToken = token;
-				await Json(response, $$"""{"token":"{{token}}","expires":4102444800000,"ssl":false}""");
+				await IssueToken(response);
 				return;
 
-			case "/arcgis/rest/services/Secure/MapServer":
+			// app login (OAuth 2.0 client credentials)
+			case "/sharing/oauth2/token":
+				var query = Parse(body); // the proxy moves the query string into the form body
+				if (query.GetValueOrDefault("grant_type") != "client_credentials" ||
+				    query.GetValueOrDefault("client_id") != ClientId || query.GetValueOrDefault("client_secret") != ClientSecret)
+				{
+					await Json(response, """{"error":{"code":400,"error":"invalid_client","message":"Invalid client_id"}}""");
+					return;
+				}
+				await IssueToken(response);
+				return;
+
+			// a service behind Windows authentication; Basic stands in for NTLM/Kerberos
+			case "/arcgis/rest/services/Windows/MapServer":
+				var expected = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes($"{WindowsDomain}\\{WindowsUser}:{WindowsPassword}"));
+				if (request.Headers.Authorization.ToString() != expected)
+				{
+					response.StatusCode = 401;
+					response.Headers.WWWAuthenticate = "Basic realm=\"arcgis\"";
+					return;
+				}
+				await Json(response, """{"windows":true}""");
+				return;
+
+			case "/arcgis/rest/services/Secure/MapServer" or "/federated/rest/services/Secure/MapServer":
 				var sent = Parse(request.QueryString.Value?.TrimStart('?') ?? "").GetValueOrDefault("token")
 				           ?? Parse(body).GetValueOrDefault("token");
 				await Json(response, sent != null && sent == _validToken
@@ -122,6 +158,13 @@ public sealed class FakeArcGisServer : IAsyncDisposable
 				response.StatusCode = 404;
 				return;
 		}
+	}
+
+	Task IssueToken(HttpResponse response)
+	{
+		var token = "tok" + Interlocked.Increment(ref _tokensIssued);
+		_validToken = token;
+		return Json(response, $$"""{"token":"{{token}}","expires":4102444800000,"ssl":false}""");
 	}
 
 	static Task Json(HttpResponse response, string json)

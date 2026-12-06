@@ -46,6 +46,7 @@ src/ArcGISResourceProxy/              the proxy (shared framework only)
 tests/ArcGISResourceProxy.Tests/      xUnit
   Unit/                               pure logic
   Integration/                        the real app against a fake ArcGIS server
+  Live/                               opt-in end-to-end tests against a real server
   Support/                            FakeArcGisServer, ProxyHost
 scripts/test.sh                       runs the build and tests in the .NET SDK container
 docs/                                 parts 01 to 05
@@ -58,6 +59,7 @@ scripts/test.sh                # all (unit + integration)
 scripts/test.sh unit
 scripts/test.sh integration
 scripts/test.sh regression     # behaviours that must not change
+scripts/test.sh live           # against a real secured service; needs PROXY_LIVE_* variables
 ```
 
 Only Docker is needed. The proxy is built with no network, which proves it uses no packages. Only the test-package restore goes online. Details and the test-first workflow are in [part 05](docs/05-configuration-hosting-testing.md#testing).
